@@ -44,7 +44,7 @@ task_db: Dict[str, Dict[str, Any]] = {}
 
 class CreateTaskRequest(BaseModel):
     prompt: str
-    provider: Optional[str] = "auto"
+    provider: Optional[str] = "ollama"
 
 
 class RejectRequest(BaseModel):
@@ -60,7 +60,7 @@ async def create_task(request: CreateTaskRequest):
     task_db[task_id] = {
         "task_id": task_id,
         "prompt": request.prompt,
-        "provider": request.provider or "auto",
+        "provider": request.provider or "ollama",
         "status": "CREATED",
         "initial_state": "PLANNER",
         "preloaded_context": {},
@@ -87,7 +87,7 @@ async def stream_task_pipeline(task_id: str):
 
     async def event_generator():
         user_prompt = task["prompt"]
-        provider = task.get("provider", "auto")
+        provider = task.get("provider", "ollama")
         initial_state = task.get("initial_state", "PLANNER")
         preloaded_context = task.get("preloaded_context", {})
 

@@ -21,7 +21,7 @@ async def review_node(state: ReviewerState) -> dict:
     """LangGraph node that performs automated static code review and optimization."""
     code = state.get("saved_code", "")
     qa_results = state.get("test_results", {})
-    client = get_scheduled_chat_client(priority=10, temperature=0.0, provider=state.get("provider"))
+    client = get_scheduled_chat_client(priority=10, temperature=0.0, provider=state.get("provider"), role="reviewer")
 
     messages = [
         SystemMessage(content=REVIEW_SYSTEM_PROMPT),

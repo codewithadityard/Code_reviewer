@@ -24,7 +24,7 @@ Your job:
 async def qa_node(state: ReviewerState) -> dict:
     """LangGraph node that synthesizes pytest suites and runs tests on generated code."""
     code = state.get("saved_code", "")
-    client = get_scheduled_chat_client(priority=5, temperature=0.0, provider=state.get("provider"))
+    client = get_scheduled_chat_client(priority=5, temperature=0.0, provider=state.get("provider"), role="qa")
 
     messages = [
         SystemMessage(content=QA_SYSTEM_PROMPT),

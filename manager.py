@@ -59,7 +59,7 @@ async def run_pipeline_stream(
     task_id: str = "default",
     initial_state: str = "PLANNER",
     preloaded_context: dict = None,
-    provider: str = "auto"
+    provider: str = "ollama"
 ):
     """
     Async generator that executes the LangGraph State Machine.
@@ -73,7 +73,7 @@ async def run_pipeline_stream(
         "metadata": {
             "langfuse_session_id": task_id,
             "langfuse_user_id": "aditya",
-            "langfuse_tags": ["autodev", "langgraph", "multi-agent"],
+            "langfuse_tags": ["autodev", "langgraph", "multi-agent", "ollama-local"],
             "langfuse_trace_name": f"AutoDev Pipeline - {task_id[:8]}"
         }
     }
@@ -105,7 +105,7 @@ async def run_pipeline_stream(
                 "step_history": [],
                 "modified_files": [],
                 "syntax_errors": [],
-                "provider": provider or preloaded_context.get("provider", "auto")
+                "provider": provider or preloaded_context.get("provider", "ollama")
             }
 
         yield json.dumps({

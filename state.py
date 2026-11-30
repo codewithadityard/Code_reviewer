@@ -22,6 +22,7 @@ class ReviewerState(TypedDict, total=False):
     # Core Pipeline Fields
     task_id: str
     user_request: str
+    provider: str
     current_state: str
     saved_plan: str
     saved_code: str

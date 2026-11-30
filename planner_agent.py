@@ -14,7 +14,7 @@ Your job:
 async def planner_node(state: ReviewerState) -> dict:
     """LangGraph node that generates the architectural plan from user request."""
     user_request = state.get("user_request") or state.get("context") or ""
-    client = get_scheduled_chat_client(priority=1, temperature=0.0, provider=state.get("provider"))
+    client = get_scheduled_chat_client(priority=1, temperature=0.0, provider=state.get("provider"), role="planner")
 
     messages = [
         SystemMessage(content=PLANNER_SYSTEM_PROMPT),

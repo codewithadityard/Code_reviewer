@@ -57,20 +57,9 @@ with st.sidebar:
             st.error(f"Could not connect: {e}")
 
     st.markdown("---")
-    st.subheader("🧠 Model Engine")
-    provider_choice = st.radio(
-        "Execution Provider",
-        options=["Auto (Groq + Ollama Fallback)", "Ollama (100% Local, Zero Limits)", "Groq Cloud Only"],
-        index=0,
-        key="provider_choice_radio",
-        help="In 'Auto' mode, Groq is used for high speed and falls back to local Ollama if rate or token limits hit. In 'Ollama' mode, 100% of execution stays local."
-    )
-    provider_map = {
-        "Auto (Groq + Ollama Fallback)": "auto",
-        "Ollama (100% Local, Zero Limits)": "ollama",
-        "Groq Cloud Only": "groq"
-    }
-    selected_provider = provider_map.get(provider_choice, "auto")
+    st.subheader("🧠 Local Model Engine")
+    st.info("🦙 **100% Local Execution (Ollama `llama3.1:latest`)**\nZero API rate limits • Priority-scheduled local inference.")
+    selected_provider = "ollama"
 
     st.markdown("---")
     st.subheader("💡 Sample Prompts")
@@ -89,7 +78,7 @@ with st.sidebar:
         st.rerun()
 
     st.markdown("---")
-    st.caption("AutoDev v2.0 • Powered by LangGraph (Groq + Ollama Fallback)")
+    st.caption("AutoDev v2.0 • Powered by LangGraph & Local Ollama (llama3.1)")
 
 
 # -----------------------------------------------------------------------------

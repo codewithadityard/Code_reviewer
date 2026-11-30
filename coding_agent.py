@@ -18,17 +18,17 @@ Your job:
 
 @traceable(name="Coder Agent Node", run_type="chain")
 async def coder_node(state: ReviewerState) -> dict:
-    """LangGraph node that generates or fixes Python code."""
-    client = get_scheduled_chat_client(priority=3, temperature=0.0, provider=state.get("provider"))
+    """LangGraph node that generates or fixes Python code using local Ollama."""
+    client = get_scheduled_chat_client(priority=3, temperature=0.0, provider=state.get("provider"), role="coder")
     
     plan = state.get("saved_plan", "")
     current_code = state.get("saved_code", "")
     qa_feedback = state.get("qa_feedback", "")
     human_feedback = state.get("human_feedback")
 
-    # Prune lengthy components to fit well within Groq TPM limits
-    trimmed_plan = plan[:1800] if len(plan) > 1800 else plan
-    trimmed_feedback = qa_feedback[-1500:] if len(qa_feedback) > 1500 else qa_feedback
+    # Generous context window for local Llama 3.1 (no Groq TPM bottleneck)
+    trimmed_plan = plan[:6000] if len(plan) > 6000 else plan
+    trimmed_feedback = qa_feedback[-4000:] if len(qa_feedback) > 4000 else qa_feedback
 
     prompt_content = f"Architectural Blueprint:\n{trimmed_plan}\n\n"
     if current_code:
