@@ -1,0 +1,21 @@
+FROM python:3.11-slim
+
+# Prevent Python from writing .pyc files and buffer stdout/stderr
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+# Install deterministic QA & static security analysis tools
+RUN pip install --no-cache-dir \
+    pytest==8.3.4 \
+    ruff==0.9.6 \
+    bandit==1.8.3
+
+# Create non-root sandbox user (UID/GID 1000) and workspace directory
+RUN groupadd --gid 1000 sandbox && \
+    useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash sandbox && \
+    mkdir -p /workspace && \
+    chown -R 1000:1000 /workspace
+
+WORKDIR /workspace
+USER 1000:1000

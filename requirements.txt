@@ -1,23 +1,25 @@
-# Core AutoGen v0.4 framework
-autogen-agentchat
-
-# Extensions for OpenAI models, local & docker execution
-autogen-ext[ollama,docker]
-
-# Environment variable management
+# API Backend & Async HTTP
+fastapi
+uvicorn
+httpx
 python-dotenv
 
-# Graph orchestration & state management
+# Graph Orchestration, Local Ollama Client & Persistence
 langgraph
+langgraph-checkpoint-sqlite
+aiosqlite
 langchain
 langchain-openai
 langchain-core
 langfuse
 
-# Sandboxing & container execution
+# GitHub Model Context Protocol (MCP)
+mcp
+
+# Docker Sandbox Execution
 docker
 
-# AST parsing & context pruning
+# AST Parsing & Context Pruning
 tree-sitter
 tree-sitter-python
 

@@ -46,19 +46,28 @@ with st.sidebar:
     ).rstrip("/")
 
     # Health check
-    if st.button("📡 Test Backend Connection", key="btn_test_backend"):
+    if st.button("📡 Test Backend & Docker", key="btn_test_backend"):
         try:
-            res = requests.get(f"{backend_url}/docs", timeout=3)
+            res = requests.get(f"{backend_url}/api/health", timeout=5)
             if res.status_code == 200:
-                st.success("Connected to FastAPI Backend!")
+                info = res.json()
+                st.success(f"Backend OK • Model: `{info.get('ollama_model')}`")
+                if info.get("docker_available"):
+                    st.success(f"🐳 Docker Sandbox Ready (`{info.get('sandbox_image')}`)")
+                else:
+                    st.warning("🐳 Docker daemon is not running. Start Docker before running QA.")
             else:
                 st.warning(f"Backend responded with code {res.status_code}")
         except Exception as e:
             st.error(f"Could not connect: {e}")
 
     st.markdown("---")
-    st.subheader("🧠 Local Model Engine")
-    st.info("🦙 **100% Local Execution (Ollama `llama3.1:latest`)**\nZero API rate limits • Priority-scheduled local inference.")
+    st.subheader("🧠 Local Model & Sandbox")
+    st.info(
+        "🦙 **100% Local Ollama (`llama3.1:latest`)**\n"
+        "🐳 **Docker Sandbox (`pytest` + `ruff` + `bandit`)**\n"
+        "Zero API rate limits • Isolated container execution."
+    )
     selected_provider = "ollama"
 
     st.markdown("---")
@@ -78,7 +87,7 @@ with st.sidebar:
         st.rerun()
 
     st.markdown("---")
-    st.caption("AutoDev v2.0 • Powered by LangGraph & Local Ollama (llama3.1)")
+    st.caption("AutoDev v2.0 • LangGraph • Local Ollama • Docker Sandbox")
 
 
 # -----------------------------------------------------------------------------
@@ -87,7 +96,7 @@ with st.sidebar:
 st.title("🤖 AutoDev — Multi-Agent SDLC & Code Reviewer")
 st.markdown(
     "Autonomous engineering team powered by **LangGraph**: "
-    "`Planner` ➔ `Coder` ➔ `QA Engineer (Pytest)` ➔ `Reviewer` ➔ `Human Gate`"
+    "`Planner` ➔ `Coder` ➔ `QA Sandbox (Docker: Pytest + Ruff + Bandit)` ➔ `Reviewer` ➔ `Human Gate`"
 )
 
 # Pipeline Flow Status Indicator
@@ -202,30 +211,77 @@ def stream_pipeline(task_id: str, backend: str):
 
 
 # -----------------------------------------------------------------------------
-# Input Prompt Area
+# Input Area: Prompt Mode vs. GitHub PR Review Mode (MCP + AST Pruning)
 # -----------------------------------------------------------------------------
 if "user_prompt_input" not in st.session_state:
     st.session_state.user_prompt_input = "Write a Python class for a resilient Token Bucket rate limiter."
+if "pr_meta" not in st.session_state:
+    st.session_state.pr_meta = None
 
-user_prompt = st.text_area(
-    "What do you want the AI software team to build?",
-    key="user_prompt_input",
-    height=120,
-    placeholder="Describe the algorithm, feature, or service you want implemented..."
+input_mode = st.radio(
+    "Workflow Mode",
+    options=["✍️ Prompt to Code", "🔀 GitHub PR Review (MCP + AST Pruning)"],
+    horizontal=True,
+    key="workflow_mode_radio",
 )
 
-col_run, col_reset = st.columns([1, 5])
-with col_run:
-    start_clicked = st.button("🚀 Start Pipeline", key="btn_start_pipeline", type="primary", use_container_width=True)
-with col_reset:
-    if st.button("🔄 Reset All", key="btn_reset_all", use_container_width=False):
-        app_keys = [
-            "task_id", "status", "saved_plan", "saved_code",
-            "qa_output", "qa_passed", "review_notes", "retries", "logs", "user_prompt_input"
-        ]
-        for key in app_keys:
-            st.session_state.pop(key, None)
-        st.rerun()
+start_clicked = False
+pr_start_clicked = False
+pr_url_input = ""
+post_to_github = False
+
+if input_mode == "✍️ Prompt to Code":
+    user_prompt = st.text_area(
+        "What do you want the AI software team to build?",
+        key="user_prompt_input",
+        height=120,
+        placeholder="Describe the algorithm, feature, or service you want implemented..."
+    )
+    col_run, col_reset = st.columns([1, 5])
+    with col_run:
+        start_clicked = st.button("🚀 Start Pipeline", key="btn_start_pipeline", type="primary", use_container_width=True)
+    with col_reset:
+        if st.button("🔄 Reset All", key="btn_reset_all", use_container_width=False):
+            app_keys = [
+                "task_id", "status", "saved_plan", "saved_code", "pr_meta",
+                "qa_output", "qa_passed", "review_notes", "retries", "logs", "user_prompt_input"
+            ]
+            for key in app_keys:
+                st.session_state.pop(key, None)
+            st.rerun()
+else:
+    pr_url_input = st.text_input(
+        "GitHub Pull Request URL",
+        key="pr_url_input_box",
+        placeholder="https://github.com/owner/repo/pull/123",
+    )
+    post_to_github = st.checkbox(
+        "Post approved review back to GitHub PR (requires GITHUB_PERSONAL_ACCESS_TOKEN)",
+        value=False,
+        key="post_to_github_checkbox",
+    )
+    col_run, col_reset = st.columns([1, 5])
+    with col_run:
+        pr_start_clicked = st.button("🔀 Review PR", key="btn_start_pr_pipeline", type="primary", use_container_width=True)
+    with col_reset:
+        if st.button("🔄 Reset All", key="btn_reset_all_pr", use_container_width=False):
+            app_keys = [
+                "task_id", "status", "saved_plan", "saved_code", "pr_meta",
+                "qa_output", "qa_passed", "review_notes", "retries", "logs"
+            ]
+            for key in app_keys:
+                st.session_state.pop(key, None)
+            st.rerun()
+
+if st.session_state.pr_meta:
+    m = st.session_state.pr_meta
+    ast_m = m.get("ast_metrics", {})
+    st.info(
+        f"🔀 **PR #{m.get('pr_number')}** (`{m.get('owner')}/{m.get('repo')}`) — {m.get('title')}  \n"
+        f"Transport: `{m.get('transport', 'rest').upper()}` • "
+        f"Tree-sitter AST Pruning: **{ast_m.get('reduction_pct', 0.0)}%** context reduced "
+        f"({ast_m.get('original_chars', 0)} ➔ {ast_m.get('pruned_chars', 0)} chars across {ast_m.get('files_analyzed', 0)} Python file(s))"
+    )
 
 if start_clicked:
     if not user_prompt.strip():
@@ -242,6 +298,7 @@ if start_clicked:
                     data = res.json()
                     st.session_state.task_id = data.get("task_id")
                     st.session_state.status = "RUNNING"
+                    st.session_state.pr_meta = None
                     st.session_state.saved_plan = ""
                     st.session_state.saved_code = ""
                     st.session_state.qa_output = ""
@@ -250,6 +307,33 @@ if start_clicked:
                     st.rerun()
                 else:
                     st.error(f"Failed to create task: HTTP {res.status_code} - {res.text}")
+            except Exception as e:
+                st.error(f"Connection failed: {e}")
+
+if pr_start_clicked:
+    if not pr_url_input.strip():
+        st.warning("Please enter a GitHub Pull Request URL.")
+    else:
+        with st.spinner("Fetching PR via GitHub MCP & running Tree-sitter AST pruning..."):
+            try:
+                res = requests.post(
+                    f"{backend_url}/api/tasks/from-pr",
+                    json={"pr_url": pr_url_input.strip(), "post_to_github": post_to_github},
+                    timeout=30
+                )
+                if res.status_code == 200:
+                    data = res.json()
+                    st.session_state.task_id = data.get("task_id")
+                    st.session_state.pr_meta = data.get("pr_meta")
+                    st.session_state.status = "RUNNING"
+                    st.session_state.saved_plan = ""
+                    st.session_state.saved_code = ""
+                    st.session_state.qa_output = ""
+                    st.session_state.review_notes = ""
+                    st.session_state.logs = [f"🔀 PR Task created: `{st.session_state.task_id}`"]
+                    st.rerun()
+                else:
+                    st.error(f"Failed to ingest PR: HTTP {res.status_code} - {res.text}")
             except Exception as e:
                 st.error(f"Connection failed: {e}")
 

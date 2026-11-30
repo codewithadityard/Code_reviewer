@@ -1,0 +1,59 @@
+{
+  "ast_avg_reduction_pct": 61.7,
+  "sandbox_detection_accuracy_pct": 100.0,
+  "sandbox_median_latency_s": 5.78,
+  "ast_cases": [
+    {
+      "name": "Payment Processor (1 modified method in 5-method module)",
+      "original_chars": 687,
+      "pruned_chars": 266,
+      "reduction_pct": 61.3,
+      "symbol_extracted": true
+    },
+    {
+      "name": "Auth Service (1 modified class method)",
+      "original_chars": 570,
+      "pruned_chars": 216,
+      "reduction_pct": 62.1,
+      "symbol_extracted": true
+    }
+  ],
+  "sandbox_cases": [
+    {
+      "name": "Clean Implementation (Pass)",
+      "expected_pass": true,
+      "actual_pass": true,
+      "timed_out": false,
+      "execution_mode": "docker",
+      "latency_s": 6.27,
+      "matched": true
+    },
+    {
+      "name": "Logic Bug (Pytest Catch)",
+      "expected_pass": false,
+      "actual_pass": false,
+      "timed_out": false,
+      "execution_mode": "docker",
+      "latency_s": 4.91,
+      "matched": true
+    },
+    {
+      "name": "Security Vulnerability: eval() (Bandit Block)",
+      "expected_pass": false,
+      "actual_pass": false,
+      "timed_out": false,
+      "execution_mode": "docker",
+      "latency_s": 5.29,
+      "matched": true
+    },
+    {
+      "name": "Infinite Loop DoS (Hard Timeout Kill)",
+      "expected_pass": false,
+      "actual_pass": false,
+      "timed_out": true,
+      "execution_mode": "docker",
+      "latency_s": 8.09,
+      "matched": true
+    }
+  ]
+}

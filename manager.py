@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
@@ -13,9 +14,6 @@ from coding_agent import coder_node
 from testing_agent import qa_node, should_retry_qa
 from review_agent import review_node
 from human_gate import human_gate_node, route_after_human
-
-# Initialize in-memory checkpointer for thread persistence
-checkpointer = MemorySaver()
 
 # Build the LangGraph State Graph
 workflow = StateGraph(ReviewerState)
@@ -49,8 +47,47 @@ workflow.add_conditional_edges(
     }
 )
 
-# Compile the runnable graph with checkpointer
+# Default checkpointer (upgraded to AsyncSqliteSaver on FastAPI lifespan startup if available)
+checkpointer = MemorySaver()
+_sqlite_cm = None
 app_graph = workflow.compile(checkpointer=checkpointer)
+checkpointer_backend = "memory"
+
+
+async def init_graph_checkpointer() -> str:
+    """
+    Initializes a persistent AsyncSqliteSaver checkpointer if langgraph-checkpoint-sqlite
+    is installed; otherwise keeps MemorySaver safely.
+    """
+    global checkpointer, _sqlite_cm, app_graph, checkpointer_backend
+    db_path = os.environ.get("AUTODEV_CHECKPOINT_DB", "autodev_checkpoints.db")
+    try:
+        from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+        _sqlite_cm = AsyncSqliteSaver.from_conn_string(db_path)
+        checkpointer = await _sqlite_cm.__aenter__()
+        app_graph = workflow.compile(checkpointer=checkpointer)
+        checkpointer_backend = f"sqlite:{db_path}"
+    except Exception as exc:
+        print(f" [CHECKPOINTER] Using MemorySaver fallback ({type(exc).__name__}: {exc})")
+        checkpointer_backend = "memory"
+    return checkpointer_backend
+
+
+async def close_graph_checkpointer() -> None:
+    """Cleanly closes the AsyncSqliteSaver context on FastAPI shutdown."""
+    global _sqlite_cm
+    if _sqlite_cm is not None:
+        try:
+            await _sqlite_cm.__aexit__(None, None, None)
+        except Exception:
+            pass
+        _sqlite_cm = None
+
+
+def get_app_graph():
+    """Returns the currently compiled LangGraph runnable."""
+    return app_graph
 
 
 @traceable(name="AutoDev LangGraph Pipeline", run_type="chain")
@@ -103,7 +140,10 @@ async def run_pipeline_stream(
                 "token_usage": {},
                 "cost_estimate": 0.0,
                 "step_history": [],
-                "modified_files": [],
+                "repo_url": preloaded_context.get("repo_url"),
+                "pr_id": preloaded_context.get("pr_id"),
+                "commit_sha": preloaded_context.get("commit_sha"),
+                "modified_files": preloaded_context.get("modified_files", []),
                 "syntax_errors": [],
                 "provider": provider or preloaded_context.get("provider", "ollama")
             }
